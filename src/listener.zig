@@ -32,6 +32,14 @@ pub const Listener = struct {
     // memory.
     _err_data: ?[]const u8 = null,
 
+    // Notifications that arrived while we were waiting for the reply to a
+    // LISTEN. next() returns these first. We own the memory.
+    _pending: std.ArrayList([]const u8) = .empty,
+
+    // The pending notification that next() last returned, valid until it's
+    // called again.
+    _current: ?[]const u8 = null,
+
     _allocator: Allocator,
 
     _io: Io,
@@ -59,6 +67,13 @@ pub const Listener = struct {
         if (self._err_data) |err_data| {
             self._allocator.free(err_data);
         }
+        if (self._current) |current| {
+            self._allocator.free(current);
+        }
+        for (self._pending.items) |pending| {
+            self._allocator.free(pending);
+        }
+        self._pending.deinit(self._allocator);
         self._buf.deinit();
         self._reader.deinit();
 
@@ -98,7 +113,6 @@ pub const Listener = struct {
             switch (msg.type) {
                 'Z' => return,
                 'K' => {}, // TODO: BackendKeyData
-                'S' => {}, // TODO: ParameterStatus,
                 else => return error.UnexpectedDBMessage,
             }
         }
@@ -147,7 +161,7 @@ pub const Listener = struct {
 
         {
             // we expect a command complete ('C')
-            const msg = try self.read();
+            const msg = try self.readReply();
             switch (msg.type) {
                 'C' => {},
                 else => return error.UnexpectedDBMessage,
@@ -156,7 +170,7 @@ pub const Listener = struct {
 
         {
             // followed by a ReadyForQuery ('Z')
-            const msg = try self.read();
+            const msg = try self.readReply();
             switch (msg.type) {
                 'Z' => {},
                 else => return error.UnexpectedDBMessage,
@@ -171,20 +185,49 @@ pub const Listener = struct {
             return null;
         }
 
+        if (self._current) |current| {
+            self._allocator.free(current);
+            self._current = null;
+        }
+
+        if (self._pending.items.len > 0) {
+            const pending = self._pending.orderedRemove(0);
+            self._current = pending;
+            return self.parseNotification(pending);
+        }
+
         const msg = self.read() catch |err| {
             self.err = .{ .err = err };
             return null;
         };
 
         switch (msg.type) {
-            'A' => return NotificationResponse.parse(msg.data) catch |err| {
-                self.err = .{ .err = err };
-                return null;
-            },
+            'A' => return self.parseNotification(msg.data),
             else => {
                 self.err = .{ .err = error.UnexpectedDBMessage };
                 return null;
             },
+        }
+    }
+
+    fn parseNotification(self: *Listener, data: []const u8) ?NotificationResponse {
+        return NotificationResponse.parse(data) catch |err| {
+            self.err = .{ .err = err };
+            return null;
+        };
+    }
+
+    // Reads the reply to a command. Once we're listening to a channel, a
+    // notification can arrive before it.
+    fn readReply(self: *Listener) !lib.Message {
+        const allocator = self._allocator;
+        while (true) {
+            const msg = try self.read();
+            if (msg.type != 'A') {
+                return msg;
+            }
+            try self._pending.ensureUnusedCapacity(allocator, 1);
+            self._pending.appendAssumeCapacity(try allocator.dupe(u8, msg.data));
         }
     }
 
@@ -194,6 +237,7 @@ pub const Listener = struct {
             const msg = try reader.next();
             switch (msg.type) {
                 'N' => {}, // TODO: NoticeResponse
+                'S' => {}, // TODO: ParameterStatus
                 'E' => return self.setErr(msg.data),
                 else => return msg,
             }
@@ -236,6 +280,43 @@ test "Listener: channel longer than the write buffer" {
     // every quote is doubled, so this needs twice its length
     const name: [3000]u8 = @splat('"');
     try l.listen(&name, .{});
+}
+
+test "Listener: listen while there are notifications" {
+    var l = try Listener.open(t.io, t.allocator, .{ .host = "127.0.0.1" });
+    defer l.deinit();
+    try l.auth(t.authOpts(.{}));
+
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    try l.listen("chan_p1", .{});
+    _ = try c.exec("select pg_notify('chan_p1', 'pl-1')", .{});
+    _ = try c.exec("select pg_notify('chan_p1', 'pl-2')", .{});
+    // PostgreSQL sends these on its own, let them arrive ahead of the reply
+    try t.io.sleep(.fromMilliseconds(100), .awake);
+
+    try l.listen("chan_p2", .{});
+    _ = try c.exec("select pg_notify('chan_p2', 'pl-3')", .{});
+
+    try t.expectString("pl-1", l.next().?.payload);
+    try t.expectString("pl-2", l.next().?.payload);
+    const n = l.next().?;
+    try t.expectString("chan_p2", n.channel);
+    try t.expectString("pl-3", n.payload);
+}
+
+test "Listener: ParameterStatus" {
+    var l = try Listener.open(t.io, t.allocator, .{ .host = "127.0.0.1" });
+    defer l.deinit();
+    try l.auth(t.authOpts(.{}));
+
+    // sent whenever one of the reported settings changes
+    l._buf.reset();
+    try (proto.Query{ .sql = "set DateStyle = 'German'" }).write(&l._buf);
+    try l._stream.writeAll(l._buf.string());
+    try t.expectEqual('C', (try l.read()).type);
+    try t.expectEqual('Z', (try l.read()).type);
 }
 
 test "Listener: from Pool" {
