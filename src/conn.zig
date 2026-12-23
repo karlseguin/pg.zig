@@ -2169,6 +2169,30 @@ test "PG: binary wrapper" {
     try t.expectString(data.data, row.get([]const u8, 0));
 }
 
+test "PG: bind varchar array" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    const sql = "select $1::varchar[]::text";
+    {
+        var row = (try c.row(sql, .{&[_][]const u8{ "over", "9000, \"!\"" }})).?;
+        defer row.deinit() catch {};
+        try t.expectString("{over,\"9000, \\\"!\\\"\"}", try row.get([]const u8, 0));
+    }
+
+    {
+        var row = (try c.row(sql, .{&[_]?[]const u8{ "a", null }})).?;
+        defer row.deinit() catch {};
+        try t.expectString("{a,NULL}", try row.get([]const u8, 0));
+    }
+
+    {
+        var row = (try c.row(sql, .{&[_]DummyEnum{ .val1, .val2 }})).?;
+        defer row.deinit() catch {};
+        try t.expectString("{val1,val2}", try row.get([]const u8, 0));
+    }
+}
+
 test "PG: bind custom types" {
     const Str = struct {
         str: []const u8,

@@ -799,19 +799,31 @@ pub const StringArray = struct {
     pub const oid = OID.make(1009);
     const encoding = &binary_encoding;
 
-    fn encode(values: anytype, buf: *buffer.Buffer, oid_pos: usize) !void {
-        buf.writeAt(&String.oid.encoded, oid_pos);
+    // Also used for a varchar[], which only differs in the oid of its values.
+    // PostgreSQL rejects an array of a built-in type with any other value oid.
+    fn encode(oid_: i32, values: anytype, buf: *buffer.Buffer, oid_pos: usize) !void {
+        buf.writeAt(valueOid(oid_), oid_pos);
         return Encode.writeByteArray(values, buf);
     }
 
-    fn encodeEnum(values: anytype, buf: *buffer.Buffer, oid_pos: usize) !void {
-        buf.writeAt(&String.oid.encoded, oid_pos);
+    fn encodeEnum(oid_: i32, values: anytype, buf: *buffer.Buffer, oid_pos: usize) !void {
+        buf.writeAt(valueOid(oid_), oid_pos);
         for (values.*) |value| {
             const str = @tagName(value);
             try buf.writeIntBig(i32, @intCast(str.len));
             try buf.write(str);
         }
     }
+
+    fn valueOid(array_oid: i32) *const [4]u8 {
+        return if (array_oid == VarcharArray.oid.decimal) &VarcharArray.value_oid.encoded else &String.oid.encoded;
+    }
+};
+
+pub const VarcharArray = struct {
+    pub const oid = OID.make(1015);
+    const value_oid = OID.make(1043);
+    const encoding = &binary_encoding;
 };
 
 pub const UUIDArray = struct {
@@ -1529,7 +1541,7 @@ fn bindSlice(oid: i32, value: anytype, buf: *buffer.Buffer, format_pos: usize) !
         .pointer => |ptr| switch (ptr.size) {
             .slice => switch (ptr.child) {
                 u8 => switch (oid) {
-                    StringArray.oid.decimal => try StringArray.encode(value, buf, oid_pos),
+                    StringArray.oid.decimal, VarcharArray.oid.decimal => try StringArray.encode(oid, value, buf, oid_pos),
                     UUIDArray.oid.decimal => try UUIDArray.encode(value, buf, oid_pos),
                     JSONBArray.oid.decimal => try JSONBArray.encode(value, buf, oid_pos),
                     JSONArray.oid.decimal => try JSONArray.encode(value, buf, oid_pos),
@@ -1542,7 +1554,7 @@ fn bindSlice(oid: i32, value: anytype, buf: *buffer.Buffer, format_pos: usize) !
             },
             else => compileHaltBindError(T),
         },
-        .@"enum", .enum_literal => try StringArray.encodeEnum(&value, buf, oid_pos),
+        .@"enum", .enum_literal => try StringArray.encodeEnum(oid, &value, buf, oid_pos),
         .array => try bindSlice(oid, &value, buf, format_pos),
         else => compileHaltBindError(T),
     }
