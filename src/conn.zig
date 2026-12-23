@@ -635,8 +635,11 @@ pub const Conn = struct {
     // Should not be called directly
     pub fn peekForError(self: *Conn) !void {
         const data = (try self._reader.peekForError()) orelse return;
-        try self.readyForQuery();
-        return self.setErr(data);
+        // data points into the reader's buffer, which reading the ReadyForQuery
+        // can overwrite, so copy the error first.
+        const err = self.setErr(data);
+        try self.recoverFromError();
+        return err;
     }
 
     // Should not be called directly
@@ -2441,6 +2444,23 @@ test "PG: eager error" {
         _ = try c.exec(sql, .{});
         try t.expectError(error.PG, c.query(sql, .{}));
     }
+}
+
+test "PG: eager error larger than the read buffer" {
+    // The ErrorResponse fills the reader's buffer, so the ReadyForQuery that
+    // follows is read over it.
+    var c = try t.connect(.{ .read_buffer = 128 });
+    defer c.deinit();
+
+    // fails when it's executed, not when it's bound
+    const value = @as([200]u8, @splat('x'));
+    try t.expectError(error.PG, c.query("select ($1 || x)::int from generate_series(1, 1) x", .{&value}));
+
+    const err = c.err.?;
+    try t.expectString("ERROR", err.severity);
+    try t.expectString("22P02", err.code);
+    try t.expectString("invalid input syntax for type integer: \"" ++ value ++ "1\"", err.message);
+    try t.expectEqual(1, t.scalar(&c, "select 1"));
 }
 
 // https://github.com/karlseguin/pg.zig/issues/44
