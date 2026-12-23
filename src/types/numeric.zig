@@ -41,7 +41,8 @@ pub const Numeric = struct {
     scale: u16,
     // this is tied to the current row and is only valid while the row is valid
     // calling `next()`, `deinit()` `drain()` on there result, or `deinit()` on
-    // a QueryRow will invalidate this.
+    // a QueryRow will invalidate this. Mapping with `dupe` or an `allocator`
+    // copies it.
     digits: []const u8,
 
     const Sign = enum {
@@ -121,6 +122,13 @@ pub const Numeric = struct {
             .scale = std.mem.readInt(u16, data[6..8], .big),
             .digits = data[8..],
         };
+    }
+
+    // used when mapping with an allocator, so that digits outlives the row
+    pub fn pgzMoveOwner(self: Numeric, allocator: std.mem.Allocator) !Numeric {
+        var owned = self;
+        owned.digits = try allocator.dupe(u8, self.digits);
+        return owned;
     }
 
     pub fn decodeKnownToFloat(data: []const u8) f64 {

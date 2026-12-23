@@ -263,7 +263,7 @@ Populates and returns a `T`.
 
 `opts` values are:
 * `dupe` - Duplicate string columns using the internal arena. When set to `true` non-scalar values are valid until `deinit` is called on the `row`/`result`. Defaults to `false`.
-* `allocator` - Allocator to use to duplicate non-scalar values (i.e. strings). It is the caller's responsibility to free any non-scalar values from their structure. Defaults to `null`.
+* `allocator` - Allocator to use to duplicate non-scalar values (i.e. strings, `pg.Numeric` and `pg.Cidr`). It is the caller's responsibility to free any non-scalar values from their structure. Defaults to `null`.
 * `map` - `.ordinal` or `.name`, defaults to `.ordinal`.
 
 Setting `allocator` implies `dupe`, but uses the specified allocator rather than the internal arena. By default (when `dupe` is `false` and `allocator` is `null`), non-scalar values (i.e. strings) are only valid until the next call to `next()` or `drain()` or `deinit()`.
@@ -272,7 +272,7 @@ When `.map = .ordinal`, the default, the order of the field names must match the
 
 When `.map = .name`, the query must be executed with the  `{.column_names = true}` option or the `column_names` build option must be set. Columns with no field equivalent are ignored. Fields with no column equivalent are set to their default value; if they do not have a default value the function will return `error.FieldColumnMismatch`. If you're going to use this in a loop with a `result`, consider using a [Mapper](#mapper) to avoid the name->index lookup on each iteration.
 
-Slice fields can either be mapped to a `pg.Iterator(T)` or a slice. When mapped to a `slice`, an allocator MUST be provided. When mapping to an array of strings (i.e. [][]const u8), the values are duped, and thus both the values and the slice itself must be freed. When mapping to a slice of primitives (i.e. []i32) the slice must be freed. When mapping to an `pg.Iterator(T)` with a custom allocator (`.{.allocator = allocator}`), the iterator must be freed by calling `iteartor.deinit(allocator)`. Whether you're mapping to an `pg.Iterator(T)` or a slice, I Strongly suggest you use an ArenaAllocator.
+Slice fields can either be mapped to a `pg.Iterator(T)` or a slice. When mapped to a `slice`, an allocator MUST be provided. When mapping to an array of strings (i.e. [][]const u8 or []?[]const u8), the values are duped, and thus both the values and the slice itself must be freed. The same goes for `pg.Numeric` (`digits`) and `pg.Cidr` (`address`). When mapping to a slice of primitives (i.e. []i32) the slice must be freed. When mapping to an `pg.Iterator(T)` with a custom allocator (`.{.allocator = allocator}`), the iterator must be freed by calling `iteartor.deinit(allocator)`. Whether you're mapping to an `pg.Iterator(T)` or a slice, I Strongly suggest you use an ArenaAllocator.
 
 #### JSON/JSONB
 If a JSON/JSONB column will map to a `field: T` using `std.json.parseFromSliceLeaky`. An `allocator` _must_ be given and the `allocator` _must_ be an arena. For cases where the allocator is not an arena, declare the field as `std.json.Parsed(T)` (which exposes a `value: T` and a `deinit` method)
@@ -297,7 +297,7 @@ while (names.next()) |name| {
 ### alloc(it: Iterator(T), allocator: std.mem.Allocator) ![]T
 Allocates a slice and populates it with all values. 
 
-If the slice is a `[]u8` or `[]const u8`, the string is also duplicated. It is the responsibility of the caller to free the string values AND the slice.
+If `T` is a `[]u8` or `[]const u8` (or an optional of these), the string is also duplicated, as are the `digits` of a `pg.Numeric` and the `address` of a `pg.Cidr`. It is the responsibility of the caller to free these values AND the slice.
 
 ### fill(it: Iterator(T), into: []T) void
 Fill `into` with values of the iterator. `into` can be smaller than `it.len`, in which case only `into.len` values will be filled. This can be a bit faster than calling `next()` multiple times. Values are not duplicated; they are only valid until the next iterations.
@@ -348,7 +348,7 @@ A column with no matching field is ignored. A field with no matching column is s
 The 2nd argument to `result.mapper` is an option:
 
 * `dupe` - Duplicate string columns using the internal arena. When set to `true` non-scalar values are valid until `deinit` is called on the `row`/`result`. Defaults to `false`
-* `allocator` - Allocator to use to duplicate non-scalar values (i.e. strings). It is the caller's responsibility to free any non-scalar values from their structure. Defaults to `null`.
+* `allocator` - Allocator to use to duplicate non-scalar values (i.e. strings, `pg.Numeric` and `pg.Cidr`). It is the caller's responsibility to free any non-scalar values from their structure. Defaults to `null`.
 
 Setting `allocator` implies `dupe`, but uses the specified allocator rather than the internal arena. By default (when `dupe` is `false` and `allocator` is `null`), non-scalar values (i.e. strings) are only valid until the next call to `next()` or `drain()` or `deinit()`.
 

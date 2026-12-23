@@ -841,11 +841,8 @@ pub fn IteratorT(comptime fail_mode: lib.FailMode, comptime T: type) type {
                     into[i] = null;
                 } else {
                     pos = len_end + @as(usize, @intCast(data_len));
-                    if (comptime should_dupe and (T == []u8 or T == []const u8)) {
-                        into[i] = try allocator.dupe(u8, decoder(data[len_end..pos]));
-                    } else {
-                        into[i] = decoder(data[len_end..pos]);
-                    }
+                    const value = decoder(data[len_end..pos]);
+                    into[i] = if (comptime should_dupe) try mapValue(ItemType(), value, allocator) else value;
                 }
             }
         }
@@ -922,6 +919,42 @@ pub fn RecordT(comptime fail_mode: lib.FailMode) type {
 }
 
 const t = lib.testing;
+
+test "Row.to: dupe copies every value that references the row" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    const S = struct {
+        names: []?[]const u8,
+        numeric: types.Numeric,
+        numerics: []types.Numeric,
+        cidr: ?types.Cidr,
+        cidrs: []?types.Cidr,
+    };
+
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+
+    var result = try c.query(
+        \\ select array['leto' || x, null], x + 0.25, array[x + 0.5],
+        \\   ('10.0.0.' || x)::cidr, array[('10.0.1.' || x)::cidr, null]
+        \\ from generate_series(1, 200) x
+    , .{});
+    defer result.deinit();
+
+    const first = try (try result.next()).?.to(S, .{ .allocator = arena.allocator() });
+    // the other rows overwrite the reader's buffer
+    try result.drain();
+
+    var buf: [20]u8 = undefined;
+    try t.expectString("leto1", first.names[0].?);
+    try t.expectEqual(null, first.names[1]);
+    try t.expectString("1.25", try first.numeric.toString(&buf));
+    try t.expectString("1.5", try first.numerics[0].toString(&buf));
+    try t.expectSlice(u8, &.{ 10, 0, 0, 1 }, first.cidr.?.address);
+    try t.expectSlice(u8, &.{ 10, 0, 1, 1 }, first.cidrs[0].?.address);
+    try t.expectEqual(null, first.cidrs[1]);
+}
 
 test "Result: ints" {
     var c = try t.connect(.{});

@@ -27,6 +27,13 @@ pub const Cidr = struct {
         return decodeKnown(data);
     }
 
+    // used when mapping with an allocator, so that address outlives the row
+    pub fn pgzMoveOwner(self: Cidr, allocator: std.mem.Allocator) !Cidr {
+        var owned = self;
+        owned.address = try allocator.dupe(u8, self.address);
+        return owned;
+    }
+
     pub fn decodeKnown(data: []const u8) Cidr {
         // data[0] is 2 for v4 and 3 for v6, but we can infer this from the length
         // data[1] is the netmask
