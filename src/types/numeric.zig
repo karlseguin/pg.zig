@@ -70,7 +70,7 @@ pub const Numeric = struct {
 
         var v: TT = undefined;
         if (comptime @typeInfo(T) == .optional) {
-            v = value orelse return encodeValidString("null", buf);
+            v = value orelse return buf.write(&.{ 255, 255, 255, 255 }); // a length of -1 is null
         } else {
             v = value;
         }

@@ -2086,6 +2086,16 @@ test "PG: bind []?f64" {
     }
 }
 
+test "PG: bind numeric array with null" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    const values = [_]?f64{ 1.5, null, -20000.25 };
+    var row = (try c.row("select $1::numeric[]::text", .{&values})).?;
+    defer row.deinit() catch {};
+    try t.expectString("{1.5,NULL,-20000.25}", try row.get([]const u8, 0));
+}
+
 test "PG: bind []?bool" {
     defer t.reset();
 
