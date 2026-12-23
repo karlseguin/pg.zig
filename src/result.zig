@@ -299,6 +299,10 @@ pub fn RowT(comptime fail_mode: lib.FailMode) type {
                             std.debug.panic("PostgreSQL value of type {s} could not be read into a " ++ @typeName(T) ++ ".", .{types.oidToString(self.oids[col])});
                         };
                     }
+                    lib.verifyNotNull(fail_mode, T, value.is_null) catch |err| {
+                        if (comptime fail_mode == .unsafe) unreachable;
+                        return err;
+                    };
                     break :blk T;
                 },
                 else => blk: {
@@ -430,6 +434,7 @@ pub fn RowT(comptime fail_mode: lib.FailMode) type {
                         const val = if (comptime fail_mode == .safe) try it else it;
                         break :blk val orelse return null;
                     } else {
+                        try lib.verifyNotNull(fail_mode, T, self.values[column_index].is_null);
                         const it = self.get(Iterator(S), column_index);
                         break :blk if (comptime fail_mode == .safe) try it else it;
                     }
@@ -729,6 +734,10 @@ pub fn IteratorT(comptime fail_mode: lib.FailMode, comptime T: type) type {
                 },
             };
 
+            if (value.is_null) {
+                return asNull();
+            }
+
             if (data.len == 12) {
                 // we have an empty array
                 return .{
@@ -778,7 +787,7 @@ pub fn IteratorT(comptime fail_mode: lib.FailMode, comptime T: type) type {
 
         pub fn pgzMoveOwner(self: Self, allocator: Allocator) !Self {
             return .{
-                .is_null = false,
+                .is_null = self.is_null,
                 ._len = self._len,
                 ._pos = self._pos,
                 ._data = try allocator.dupe(u8, self._data),
@@ -1302,6 +1311,42 @@ test "Result: iterator" {
         iterator.fill(&arr2);
         try t.expectSlice(i32, &.{0}, &arr2);
         try result.drain();
+    }
+}
+
+test "Result: null into Numeric, Cidr and Iterator" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    var row = (try c.row("select null::numeric, null::cidr, null::int[]", .{})).?;
+    defer row.deinit() catch {};
+
+    try t.expectError(error.UnexpectedNull, row.get(types.Numeric, 0));
+    try t.expectError(error.UnexpectedNull, row.get(types.Cidr, 1));
+    try t.expectEqual(null, try row.get(?types.Numeric, 0));
+    try t.expectEqual(null, try row.get(?types.Cidr, 1));
+
+    var it = try row.get(Iterator(i32), 2);
+    try t.expectEqual(true, it.is_null);
+    try t.expectEqual(0, it.len());
+    try t.expectEqual(null, it.next());
+    try t.expectError(error.InvalidType, row.get(Iterator(i64), 2));
+
+    {
+        const S = struct { a: ?types.Numeric, b: ?types.Cidr, c: Iterator(i32) };
+        const s = try row.to(S, .{ .dupe = true });
+        try t.expectEqual(true, s.c.is_null);
+    }
+
+    {
+        const S = struct { a: ?types.Numeric, b: ?types.Cidr, c: []i32 };
+        try t.expectError(error.UnexpectedNull, row.to(S, .{ .dupe = true }));
+    }
+
+    {
+        const S = struct { a: ?types.Numeric, b: ?types.Cidr, c: ?[]i32 };
+        const s = try row.to(S, .{ .dupe = true });
+        try t.expectEqual(null, s.c);
     }
 }
 
