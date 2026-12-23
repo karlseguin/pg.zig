@@ -59,7 +59,7 @@ pub const Result = struct {
     // I don't want to do this implictly in deinit because it can fail
     // and returning an error union in deinit is a pain for the caller.
     pub fn drain(self: *Result) !void {
-        var conn = self._conn;
+        const conn = self._conn;
         // Only an in-flight query has anything to drain; reading in any other
         // state (e.g. a poisoned connection) would block.
         if (conn._state != .query) {
@@ -67,7 +67,7 @@ pub const Result = struct {
         }
 
         while (true) {
-            const msg = try conn.read();
+            const msg = try self.readMessage();
             switch (msg.type) {
                 'C' => {}, // CommandComplete
                 'D' => {}, // DataRow
@@ -75,6 +75,16 @@ pub const Result = struct {
                 else => return error.UnexpectedDBMessage,
             }
         }
+    }
+
+    // A query can fail after it has already returned rows. The server then
+    // skips to our Sync, so all that's left to read is the ReadyForQuery.
+    fn readMessage(self: *Result) !lib.Message {
+        const conn = self._conn;
+        return conn.read() catch |err| {
+            if (err == error.PG) try conn.recoverFromError();
+            return err;
+        };
     }
 
     pub fn next(self: *Result) !?Row {
@@ -91,7 +101,7 @@ pub const Result = struct {
             return null;
         }
 
-        const msg = try self._conn.read();
+        const msg = try self.readMessage();
         switch (msg.type) {
             'D' => {
                 const data = msg.data;
@@ -141,7 +151,12 @@ pub const Result = struct {
                 };
             },
             'C' => {
-                try self._conn.readyForQuery();
+                // The query can still fail here, e.g. when a deferred constraint is
+                // checked by the implicit commit.
+                const ready = try self.readMessage();
+                if (ready.type != 'Z') {
+                    return self._conn.unexpectedDBMessage();
+                }
                 return null;
             },
             else => return error.UnexpectedDBMessage,
@@ -583,9 +598,11 @@ pub fn QueryRowT(comptime fail_mode: lib.FailMode) type {
         }
 
         pub fn deinit(self: *const Self) !void {
+            // even if drain fails, the result has to be freed and, if it came from
+            // a pool, the connection has to be released
+            defer self.result.deinit();
             // this is unfortunate
             try self.result.drain();
-            self.result.deinit();
         }
     };
 }

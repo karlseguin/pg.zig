@@ -2466,6 +2466,59 @@ test "PG: eager error conn state" {
     }
 }
 
+test "PG: error while reading rows" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    // fails on the 3rd row
+    const sql = "select 1 / (3 - x) from generate_series(1, 5) x";
+
+    {
+        var result = try c.query(sql, .{});
+        defer result.deinit();
+        try t.expectEqual(0, (try result.next()).?.get(i32, 0));
+        try t.expectEqual(1, (try result.next()).?.get(i32, 0));
+        try t.expectError(error.PG, result.next());
+        try t.expectString("division by zero", c.err.?.message);
+        try t.expectEqual(null, try result.next());
+    }
+    try t.expectEqual(1, t.scalar(&c, "select 1"));
+
+    {
+        var result = try c.query(sql, .{});
+        defer result.deinit();
+        try t.expectError(error.PG, result.drain());
+    }
+    try t.expectEqual(2, t.scalar(&c, "select 2"));
+}
+
+test "PG: error after the last row" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    _ = try c.exec("create temp table deferred_error (id int primary key deferrable initially deferred)", .{});
+
+    // the constraint is checked by the commit, after all the rows were sent
+    var result = try c.query("insert into deferred_error values (1), (1) returning id", .{});
+    defer result.deinit();
+    try t.expectEqual(1, (try result.next()).?.get(i32, 0));
+    try t.expectEqual(1, (try result.next()).?.get(i32, 0));
+    try t.expectError(error.PG, result.next());
+    try t.expectString("23505", c.err.?.code);
+    try t.expectEqual(0, t.scalar(&c, "select count(*)::int from deferred_error"));
+}
+
+test "PG: QueryRow.deinit releases the connection when drain fails" {
+    var pool = try lib.Pool.init(t.io, t.allocator, .{ .size = 1, .timeout = 100, .auth = t.authOpts(.{}) });
+    defer pool.deinit();
+
+    var row = (try pool.row("select 1 / (3 - x) from generate_series(1, 5) x", .{})).?;
+    try t.expectError(error.PG, row.deinit());
+
+    // there is only 1 connection, so this times out if it wasn't released
+    try t.expectEqual(0, (try pool.exec("delete from simple_table where value = 'nope'", .{})).?);
+}
+
 // https://github.com/karlseguin/pg.zig/issues/45
 test "PG: rollback during error" {
     var pool = try lib.Pool.init(t.io, t.allocator, .{ .size = 1, .auth = t.authOpts(.{}) });
