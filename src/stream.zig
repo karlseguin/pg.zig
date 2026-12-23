@@ -56,10 +56,30 @@ const TLSStream = struct {
                         return error.SSLHostNameFailed;
                     }
                 }
-                switch (opts.tls) {
-                    .verify_full => openssl.SSL_set_verify(ssl, openssl.SSL_VERIFY_PEER, null),
-                    else => {},
-                }
+            }
+
+            switch (opts.tls) {
+                .verify_full => {
+                    openssl.SSL_set_verify(ssl, openssl.SSL_VERIFY_PEER, null);
+
+                    // SSL_VERIFY_PEER only checks that a CA we trust signed the
+                    // certificate, not that it was issued for this host.
+                    var host = opts.host orelse DEFAULT_HOST;
+                    if (host.len > 1 and host[host.len - 1] == '.') {
+                        // fully qualified, but certificates don't include the dot
+                        host = host[0 .. host.len - 1];
+                    }
+                    const h = try allocator.dupeSentinel(u8, host, 0);
+                    defer allocator.free(h);
+                    const ok = if (isHostName(host))
+                        openssl.SSL_set1_host(ssl, h.ptr)
+                    else
+                        openssl.X509_VERIFY_PARAM_set1_ip_asc(openssl.SSL_get0_param(ssl), h.ptr);
+                    if (ok != 1) {
+                        return error.SSLHostNameFailed;
+                    }
+                },
+                else => {},
             }
 
             if (openssl.SSL_set_fd(ssl, if (@import("builtin").os.tag == .windows) @intCast(@intFromPtr(stream.socket.handle)) else stream.socket.handle) != 1) {

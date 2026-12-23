@@ -22,6 +22,8 @@ pub const Listener = struct {
 
     _stream: Stream,
 
+    _ssl_ctx: ?*lib.SSLCtx,
+
     // A buffer used for writing to PG. This can grow dynamically as needed.
     _buf: Buffer,
 
@@ -37,7 +39,19 @@ pub const Listener = struct {
     _io: Io,
 
     pub fn open(io: Io, allocator: Allocator, opts: Conn.Opts) !Listener {
-        var stream = try Stream.connect(io, allocator, opts, null);
+        var ssl_ctx: ?*lib.SSLCtx = null;
+        switch (opts.tls) {
+            .off => {},
+            else => |tls_config| {
+                if (comptime lib.has_openssl == false) {
+                    return error.OpenSSLNotConfigured;
+                }
+                ssl_ctx = try lib.initializeSSLContext(tls_config);
+            },
+        }
+        errdefer lib.freeSSLContext(ssl_ctx);
+
+        var stream = try Stream.connect(io, allocator, opts, ssl_ctx);
         errdefer stream.close();
 
         const buf = try Buffer.init(allocator, opts.write_buffer orelse 2048);
@@ -49,6 +63,7 @@ pub const Listener = struct {
         return .{
             ._buf = buf,
             ._stream = stream,
+            ._ssl_ctx = ssl_ctx,
             ._reader = reader,
             ._allocator = allocator,
             ._io = io,
@@ -64,6 +79,7 @@ pub const Listener = struct {
 
         self.stop() catch {};
         self._stream.close();
+        lib.freeSSLContext(self._ssl_ctx);
     }
 
     pub fn stop(self: *Listener) !void {
@@ -78,7 +94,11 @@ pub const Listener = struct {
         const prev = self._io.swapCancelProtection(.blocked);
         defer _ = self._io.swapCancelProtection(prev);
 
-        lib.sendTerminate(&self._stream, self._io);
+        if (self._ssl_ctx == null) {
+            // stop can be called while another thread is blocked in next(), and
+            // OpenSSL doesn't allow 2 threads to use the same connection.
+            lib.sendTerminate(&self._stream, self._io);
+        }
         return self._stream.shutdown(.both);
     }
 
@@ -249,6 +269,24 @@ test "Listener: from Pool" {
     defer l.deinit();
 
     try testListener(&l);
+}
+
+test "Listener: uses TLS" {
+    var pool = try lib.Pool.init(t.io, t.allocator, .{
+        .size = 1,
+        .connect = .{ .host = "localhost", .tls = .require },
+        // pg_hba.conf only lets this user in over TLS
+        .auth = .{ .username = "pgz_user_ssl", .password = "pgz_user_ssl_pw", .database = "postgres" },
+    });
+    defer pool.deinit();
+
+    var l = try pool.newListener();
+    defer l.deinit();
+    try l.listen("chan_tls", .{});
+    _ = try pool.exec("select pg_notify('chan_tls', 'pl-tls')", .{});
+    try t.expectString("pl-tls", l.next().?.payload);
+
+    try t.expectError(error.SSLCertificationVerificationError, Listener.open(t.io, t.allocator, .{ .tls = .{ .verify_full = null } }));
 }
 
 fn testListener(l: *Listener) !void {

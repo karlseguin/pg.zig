@@ -247,6 +247,7 @@ pub const Pool = struct {
 
     pub fn newListener(self: *Pool) !Listener {
         var listener = try Listener.open(self._io, self._allocator, self._opts.connect);
+        errdefer listener.deinit();
         try listener.auth(self._opts.auth);
         return listener;
     }

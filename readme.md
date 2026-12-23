@@ -682,7 +682,9 @@ const pg_module = b.dependency("pg", .{
 
 When not specified, the system defaults are use for the library and include paths. These should only be set if openssl is installed in a non-default location. In most cases specifying `.openssl_lib_name = "ssl"` or, for some systems `.openssl_lib_name = "openssl"` should be enough.
 
-Set the connection's `tls` option to either `.required` or `.{verify_full = null}`. When using a custom root certificate, specify the path: `.{verify_full = "/path/to/root.crt"}`.
+Set the connection's `tls` option to either `.require` or `.{verify_full = null}`. When using a custom root certificate, specify the path: `.{verify_full = "/path/to/root.crt"}`.
+
+`verify_full` also verifies that the certificate was issued for `host`. To connect to an IP address, the certificate must list that address as a subject alternative name.
 
 ```zig
 var pool = try pg.Pool.init(allocator, .{
