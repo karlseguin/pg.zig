@@ -527,14 +527,23 @@ pub const Conn = struct {
         var buf = &self._buf;
         buf.reset();
 
+        // The reader's flow, which `result` ends when there is one, has to last
+        // until we've read everything: a buffer that's allocated after it would be
+        // freed by the allocator of the next flow, or not at all.
+        var result: ?*Result = null;
+        defer if (result) |r| r.deinit();
+
         if (values.len == 0) {
             try self._reader.startFlow(opts.allocator, opts.timeout);
-            defer self._reader.endFlow() catch {
-                // this can only fail in extreme conditions (OOM) and it will only impact
-                // the next query (and if the app is using the pool, the pool will try to
-                // recover from this anyways)
-                self._state = .fail;
-            };
+        }
+        defer if (values.len == 0) self._reader.endFlow() catch {
+            // this can only fail in extreme conditions (OOM) and it will only impact
+            // the next query (and if the app is using the pool, the pool will try to
+            // recover from this anyways)
+            self._state = .fail;
+        };
+
+        if (values.len == 0) {
             const simple_query = proto.Query{ .sql = sql };
             try simple_query.write(buf);
             // no longer idle, we're now in a query
@@ -549,8 +558,7 @@ pub const Conn = struct {
             //    Parse + Bind + Exec + Sync
             // Instead of having to do:
             //    Parse + Describe + Sync  ... read response ...  Bind + Exec + Sync
-            const result = try self.queryOpts(sql, values, opts);
-            result.deinit();
+            result = try self.queryOpts(sql, values, opts);
         }
 
         // affected can be null, so we need a separate boolean to track if we
@@ -2318,6 +2326,28 @@ test "PG: large read" {
         defer row.deinit() catch {};
         try t.expectString(&@as([1000]u8, @splat('z')), row.get([]u8, 0));
     }
+}
+
+test "Conn: exec with a row larger than the read buffer" {
+    var c = try t.connect(.{ .read_buffer = 128 });
+    defer c.deinit();
+
+    // the test allocator reports what isn't freed
+    for (0..3) |_| {
+        try t.expectEqual(1, (try c.exec("select repeat('x', 5000) where $1", .{true})).?);
+    }
+    for (0..3) |_| {
+        try t.expectEqual(1, (try c.exec("select repeat('x', 5000)", .{})).?);
+        try t.expectEqual(1, t.scalar(&c, "select 1"));
+    }
+
+    // the buffer goes back to the allocator it came from
+    for (0..3) |_| {
+        var arena = std.heap.ArenaAllocator.init(t.allocator);
+        defer arena.deinit();
+        try t.expectEqual(1, (try c.execOpts("select repeat('x', 5000)", .{}, .{ .allocator = arena.allocator() })).?);
+    }
+    try t.expectEqual(1, t.scalar(&c, "select 1"));
 }
 
 test "Conn: dynamic buffer freed on error" {
