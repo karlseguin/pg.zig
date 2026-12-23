@@ -2113,8 +2113,18 @@ test "Conn: TLS verify-full" {
     try t.expectError(error.SSLCertificationVerificationError, Conn.open(t.io, t.allocator, .{ .tls = .{ .verify_full = null } }));
 
     {
-        var conn = try t.connect(.{ .tls = Conn.Opts.TLS{ .verify_full = "tests/root.crt" }, .username = "pgz_user_ssl", .password = "pgz_user_ssl_pw" });
+        var conn = try t.connect(.{ .host = "localhost", .tls = Conn.Opts.TLS{ .verify_full = "tests/root.crt" }, .username = "pgz_user_ssl", .password = "pgz_user_ssl_pw" });
         defer conn.deinit();
+    }
+}
+
+test "Conn: TLS verify-full checks the host" {
+    // the certificate is for localhost
+    for ([_]?[]const u8{ "127.0.0.1", null }) |host| {
+        try t.expectError(error.SSLCertificationVerificationError, Conn.open(t.io, t.allocator, .{
+            .host = host,
+            .tls = .{ .verify_full = "tests/root.crt" },
+        }));
     }
 }
 
