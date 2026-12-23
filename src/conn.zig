@@ -2620,6 +2620,38 @@ test "PG: cached query with column names" {
     }
 }
 
+test "PG: cached query asking for column names later" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    {
+        var row = (try c.rowOpts("select 1 as id, 'leto' as name", .{}, .{ .cache_name = "c3", .column_names = false })).?;
+        defer row.deinit() catch {};
+        try t.expectEqual(0, row.result.column_names.len);
+    }
+
+    {
+        var row = (try c.rowOpts("", .{}, .{ .cache_name = "c3", .column_names = true })).?;
+        defer row.deinit() catch {};
+        try t.expectEqual(2, row.result.column_names.len);
+        try t.expectEqual(1, try row.getCol(i32, "id"));
+        try t.expectString("leto", try row.getCol([]const u8, "name"));
+    }
+}
+
+test "PG: cached query without columns" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    for (0..2) |_| {
+        var result = try c.queryOpts("delete from simple_table where value = $1", .{"nope"}, .{ .cache_name = "c4", .column_names = true });
+        defer result.deinit();
+        try t.expectEqual(0, result.number_of_columns);
+        try t.expectEqual(0, result.column_names.len);
+        try t.expectEqual(null, try result.next());
+    }
+}
+
 fn expectNumeric(numeric: types.Numeric, expected: []const u8) !void {
     var str_buf: [50]u8 = undefined;
     try t.expectString(expected, try numeric.toString(&str_buf));

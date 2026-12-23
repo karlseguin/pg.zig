@@ -400,7 +400,7 @@ const result = try conn.queryOpts(
 );
 ```
 
-And it **will** work. But you're playing with fire, and you should just include the same SQL and the same cache name for each execution. If you want to use the `.column_names = true` option, then it _must_ be included in the first query which generated the cache entry (again, in short, just _always_ use the same SQL and the same options).
+And it **will** work. But you're playing with fire, and you should just include the same SQL and the same cache name for each execution (again, in short, just _always_ use the same SQL and the same options).
 
 You can call `try conn.deallocate("super")` to remove a cache entry. But this is only done for the connection on which it is called. This would make sense, for example, if you get a connection from the pool, execute the same query multiple times, deallocate the cached entry, and return the connection back to the pool. Note that the name to deallocate, `super`, is not sanitized and is open to SQL injection - don't pass a user-supplied value to `deallocte`.
 

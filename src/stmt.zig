@@ -222,7 +222,14 @@ pub const Stmt = struct {
             // this information when we generate our Bind message, next.
             const msg = try conn.read();
             switch (msg.type) {
-                'n' => {}, // no data, column_count = 0
+                'n' => {
+                    // no data, column_count = 0
+                    if (describe_allocator) |da| {
+                        // fromDescribe gets the column count from the cached state,
+                        // so it can't be the connection's, which has room for more
+                        self.result_state = try Result.State.init(da, 0);
+                    }
+                },
                 'T' => {
                     var state = self.result_state;
                     const data = msg.data;
@@ -243,7 +250,9 @@ pub const Stmt = struct {
                         state = try Result.State.init(statement_arena, column_count);
                         self.result_state = state;
                     }
-                    const a: ?Allocator = if (opts.column_names) (describe_allocator orelse statement_arena) else null;
+                    // The names of a cached statement are always kept: the next query
+                    // that uses it might ask for them, even if this one doesn't.
+                    const a: ?Allocator = describe_allocator orelse if (opts.column_names) statement_arena else null;
                     try state.from(column_count, data, a);
                     self.column_count = column_count;
                 },
