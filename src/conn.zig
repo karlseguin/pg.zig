@@ -575,7 +575,6 @@ pub const Conn = struct {
     }
 
     pub fn begin(self: *Conn) !void {
-        self._state = .transaction;
         _ = try self.execOpts("begin", .{}, .{});
     }
 
@@ -601,6 +600,17 @@ pub const Conn = struct {
     }
 
     pub fn execIgnoringState(self: *Conn, sql: []const u8) !void {
+        // The rows that we skip might not fit into the reader's static buffer.
+        defer self._reader.endFlow() catch {
+            self._state = .fail;
+        };
+
+        if (self._state == .query) {
+            // What's left of the current query, including its own ReadyForQuery,
+            // comes before the reply to our sql.
+            try self.skipToReadyForQuery();
+        }
+
         var buf = &self._buf;
         buf.reset();
 
@@ -612,6 +622,21 @@ pub const Conn = struct {
         while (true) {
             const msg = self.read() catch |err| {
                 if (state != .fail and err == error.PG) try self.recoverFromError();
+                return err;
+            };
+            switch (msg.type) {
+                'Z' => return,
+                'C', 'T', 'D', 'n' => {},
+                else => return self.unexpectedDBMessage(),
+            }
+        }
+    }
+
+    fn skipToReadyForQuery(self: *Conn) !void {
+        while (true) {
+            const msg = self.read() catch |err| {
+                // the query we're skipping failed, its ReadyForQuery is still coming
+                if (err == error.PG) continue;
                 return err;
             };
             switch (msg.type) {
@@ -1652,6 +1677,66 @@ test "PG: row" {
     var r4 = (try c.rowUnsafe("select $1::text where $2", .{ "hi", true })) orelse unreachable;
     try t.expectString("hi", r4.get([]u8, 0));
     try r4.deinit();
+}
+
+test "PG: rollback with an open result" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    _ = try c.exec("delete from simple_table", .{});
+
+    // the 2nd query fails after its first rows
+    for ([_][]const u8{
+        "select x from generate_series(1, 5) x",
+        "select 1 / (3 - x) from generate_series(1, 5) x",
+    }) |sql| {
+        try c.begin();
+        _ = try c.exec("insert into simple_table values ('rolled back')", .{});
+        var result = try c.query(sql, .{});
+        _ = try result.next();
+        result.deinit();
+
+        try c.rollback();
+        try t.expectEqual(.idle, c._state);
+
+        // these get their own reply, not the one to the rollback
+        try t.expectEqual(1, (try c.exec("insert into simple_table values ('a')", .{})).?);
+        try t.expectEqual(1, (try c.exec("delete from simple_table", .{})).?);
+    }
+}
+
+test "PG: rollback with an open result and rows larger than the read buffer" {
+    var c = try t.connect(.{ .read_buffer = 128 });
+    defer c.deinit();
+
+    // the test allocator reports what isn't freed
+    for ([_]bool{ true, false }) |deinit_first| {
+        try c.begin();
+        var result = try c.query("select repeat('x', 3000) from generate_series(1, 5) x", .{});
+        _ = try result.next();
+        if (deinit_first) result.deinit();
+        try c.rollback();
+        if (deinit_first == false) result.deinit();
+        try t.expectEqual(1, t.scalar(&c, "select 1"));
+    }
+}
+
+test "PG: begin with an open result" {
+    var c = try t.connect(.{});
+    defer c.deinit();
+
+    var result = try c.query("select x from generate_series(1, 5) x", .{});
+    defer result.deinit();
+    _ = try result.next();
+    try t.expectError(error.ConnectionBusy, c.begin());
+
+    // the result isn't affected
+    try t.expectEqual(2, (try result.next()).?.get(i32, 0));
+    try result.drain();
+
+    try c.begin();
+    try t.expectEqual(.transaction, c._state);
+    try c.rollback();
 }
 
 test "PG: begin/commit" {
