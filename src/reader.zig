@@ -84,6 +84,11 @@ fn ReaderT(comptime T: type) type {
                 self.has_timeout = false;
             }
 
+            if (self.buf.ptr != self.static.ptr) {
+                // endFlow kept a dynamic buffer, which our default allocator owns
+                self.allocator = self.default_allocator;
+                return;
+            }
             self.allocator = allocator orelse self.default_allocator;
         }
 
@@ -96,9 +101,6 @@ fn ReaderT(comptime T: type) type {
                 // we never created a dynamic buffer
                 return;
             }
-
-            // even if the following fails, we want to free this
-            defer allocator.free(buf);
 
             // Normally, when an "flow" ends, we expect our read buffer to be empty.
             // This is true because data from PG is normally only sent in response
@@ -116,7 +118,7 @@ fn ReaderT(comptime T: type) type {
                 // much that we can't use our static buffer.
 
                 const default_allocator = self.default_allocator;
-                if (allocator.ptr == default_allocator.ptr) {
+                if (allocator.ptr == default_allocator.ptr and allocator.vtable == default_allocator.vtable) {
                     // The dynamic buffer was allocated with our default allocator, so
                     // we can keep it as-is
                     return;
@@ -127,7 +129,14 @@ fn ReaderT(comptime T: type) type {
                 // where it is (because we have no guarantee that the allocator is valid
                 // beyond this query).
                 // So we'll copy it to a new buffer using our default allocator.
-                new_buf = try default_allocator.dupe(u8, self.buf[start..pos]);
+                new_buf = default_allocator.dupe(u8, self.buf[start..pos]) catch |err| {
+                    // don't keep a buffer that we're about to free
+                    allocator.free(buf);
+                    self.pos = 0;
+                    self.start = 0;
+                    self.buf = self.static;
+                    return err;
+                };
             } else {
                 // We either have no extra data, or we have extra data, but it fits in
                 // our static buffer. Either way, we're reverting self.buf to self.static;
@@ -138,6 +147,7 @@ fn ReaderT(comptime T: type) type {
                 }
             }
 
+            allocator.free(buf);
             self.pos = extra;
             self.start = 0;
             self.buf = new_buf;
@@ -739,6 +749,35 @@ test "Reader: start/endFlow large overread with flow-specific allocator" {
 
     const msg4 = try reader.next();
     try t.expectSlice(u8, &.{ 255, 250, 245, 240, 235, 230, 225 }, msg4.data);
+}
+
+test "Reader: start/endFlow large overread keeps the default allocator's buffer" {
+    const R = ReaderT(*t.Stream);
+    var s = t.Stream.init();
+    defer s.deinit();
+
+    var reader = R.init(t.allocator, 7, s) catch unreachable;
+    defer reader.deinit();
+
+    // 1st message creates a dynamic buffer
+    s.add(&([_]u8{ 1, 0, 0, 0, 44 } ++ @as([40]u8, @splat('a'))));
+    try reader.startFlow(null, null);
+    _ = try reader.next();
+
+    // 2nd message ends the flow, the 3rd is overread and does not fit into static
+    s.add(&[_]u8{ 2, 0, 0, 0, 5, 9 });
+    s.add(&[_]u8{ 3, 0, 0, 0, 11, 255, 250, 245, 240, 235, 230, 225 });
+    _ = try reader.next();
+    reader.endFlow() catch unreachable;
+
+    // the flow's allocator doesn't own this buffer, so it can't grow or free it
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    try reader.startFlow(arena.allocator(), null);
+    defer reader.endFlow() catch unreachable;
+
+    const msg = try reader.next();
+    try t.expectSlice(u8, &.{ 255, 250, 245, 240, 235, 230, 225 }, msg.data);
 }
 
 test "Reader: startFlow with dynamic allocation into deinit " {
