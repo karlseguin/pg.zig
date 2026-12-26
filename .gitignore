@@ -2,4 +2,8 @@ zig-out/
 .zig-cache/
 tests/server.key
 tests/server.crt
+tests/client.crt
+tests/client.key
+tests/root.crt
+tests/root.srl
 zig-pkg
