@@ -2,79 +2,73 @@ Certificate:
     Data:
         Version: 3 (0x2)
         Serial Number:
-            46:bc:ff:bc:e5:1d:07:0a:1e:aa:51:a9:1f:f2:41:29:37:ab:e0:17
+            0f:3e:f7:db:21:5e:68:8c:e5:aa:d1:a0:21:f5:37:24:07:db:f1:97
         Signature Algorithm: sha256WithRSAEncryption
         Issuer: C=SG, ST=SG, L=SG, O=Personal, OU=Personal, CN=localhost
         Validity
-            Not Before: Nov  6 06:46:44 2026 GMT
-            Not After : Nov  3 06:46:44 2036 GMT
+            Not Before: Dec 26 00:19:22 2026 GMT
+            Not After : Dec 23 00:19:22 2036 GMT
         Subject: C=SG, ST=SG, L=SG, O=Personal, OU=Personal, CN=localhost
         Subject Public Key Info:
             Public Key Algorithm: rsaEncryption
                 Public-Key: (2048 bit)
                 Modulus:
-                    00:f2:d4:99:af:00:aa:04:b8:8d:cc:e1:ee:ee:61:
-                    d9:2d:d2:86:36:e0:48:e3:3a:34:88:0c:c8:58:0f:
-                    aa:10:1f:7d:23:b2:65:51:72:66:ea:82:89:bc:6b:
-                    d4:09:02:d3:5d:09:06:7a:0a:0d:55:8d:6a:ba:6c:
-                    92:99:b3:e3:10:48:8e:2c:be:50:4f:ea:fa:e0:10:
-                    ed:01:dc:c3:a3:cd:08:20:16:66:ef:ec:be:7b:2c:
-                    e1:54:70:1d:44:36:92:b8:da:f3:ac:72:12:f4:1e:
-                    24:15:a9:6e:92:00:3f:bd:92:df:23:84:55:8f:6c:
-                    95:10:5c:70:cd:21:4f:84:41:e0:a7:d0:99:ec:31:
-                    69:6a:fb:5e:ec:ca:6e:e6:32:3d:1f:7f:5a:ca:ad:
-                    f5:b6:ba:5d:d7:cd:19:d3:6c:b3:4a:ff:76:98:33:
-                    3b:2a:e8:b0:c3:2b:77:4a:ae:19:7b:38:0b:b4:97:
-                    dc:e2:58:83:91:25:87:db:a9:8d:0d:dd:c7:8a:47:
-                    38:79:33:56:6b:6c:eb:3a:70:f7:f3:1d:1f:c1:6c:
-                    4e:f7:5d:c5:7b:45:20:d8:03:5e:60:82:51:80:f4:
-                    9b:a3:33:7a:e8:d9:d4:5a:47:89:44:d5:91:5d:76:
-                    9e:00:82:88:9d:2d:bb:a5:2b:c6:6b:33:f5:a6:c2:
-                    e0:3b
+                    ca:c8:8d:e7:43:21:59:1c:3e:75:c8:93:25:51:52:87:
+                    ee:44:ba:a2:6d:b5:32:18:08:2d:15:ed:3b:75:82:bd:
+                    4d:e6:ed:94:26:88:bd:54:f2:1c:d1:20:35:f9:7c:f4:
+                    0a:5e:c3:92:48:21:75:bf:44:1b:b2:65:8b:64:10:44:
+                    70:81:a3:f1:35:3a:f0:02:bf:2d:d3:db:01:cf:63:29:
+                    bd:41:d0:07:ef:48:a2:db:ed:8d:d3:21:e9:cb:09:df:
+                    5c:f8:30:95:61:63:b7:f7:b3:50:f8:86:59:21:77:9d:
+                    4d:6c:9c:32:8f:52:5d:98:91:9c:cf:fd:f6:de:d7:b6:
+                    be:07:7e:a7:fa:03:2e:6e:fd:21:3f:91:7c:96:cc:7a:
+                    47:b8:9e:f3:1e:ac:0d:12:40:69:ab:74:d5:db:18:46:
+                    c6:aa:1b:11:e7:3e:6a:23:c0:1a:ad:41:68:bf:0b:94:
+                    ef:60:a6:a4:a5:27:42:dd:80:78:03:a9:57:52:3c:4e:
+                    dc:60:0a:87:97:1a:bb:29:4c:32:83:ef:ae:4d:63:c6:
+                    6b:05:6a:c1:77:71:61:77:70:b2:4d:eb:51:8f:29:d2:
+                    09:a5:f2:43:24:e2:d5:c9:01:7b:81:c9:f1:86:86:0d:
+                    48:dd:ec:ea:28:3b:ed:14:26:a9:ac:46:84:08:fd:55
                 Exponent: 65537 (0x10001)
         X509v3 extensions:
             X509v3 Subject Key Identifier: 
-                47:40:6E:39:AD:A0:C1:85:5E:86:C3:79:DD:39:FB:4D:8A:F3:AE:4E
-            X509v3 Authority Key Identifier: 
-                47:40:6E:39:AD:A0:C1:85:5E:86:C3:79:DD:39:FB:4D:8A:F3:AE:4E
+                AA:EF:CD:68:16:2A:6A:A8:D2:2F:BC:71:CF:10:A0:01:25:43:DF:C7
             X509v3 Basic Constraints: critical
                 CA:TRUE
+            X509v3 Subject Alternative Name: 
+                DNS:localhost
     Signature Algorithm: sha256WithRSAEncryption
     Signature Value:
-        b6:2f:e5:4d:21:bc:8b:2e:26:e9:e4:42:8e:95:ae:af:c4:fe:
-        d3:aa:94:b9:38:24:5d:e2:b6:65:ca:4d:62:51:44:dd:f8:90:
-        66:b8:7d:ca:76:89:27:9e:08:25:00:fc:7a:30:da:d7:24:2d:
-        0d:a2:54:8b:7c:25:37:cb:1d:ab:38:db:69:99:8d:0b:37:85:
-        12:ed:e1:cf:bd:58:d0:68:3e:5f:a4:f5:9f:d9:0c:bf:db:82:
-        bd:fc:76:ca:70:f2:e2:53:a5:99:67:be:0b:5d:75:6f:f8:38:
-        03:88:87:cf:ac:d0:5d:9f:a6:c8:d1:46:ca:5a:79:47:5b:ba:
-        53:9c:ee:11:17:3a:a9:05:94:fa:78:08:94:03:74:05:5e:f6:
-        fa:9c:a7:30:a3:ed:76:7f:54:2b:d6:0f:5d:6c:ca:8d:20:49:
-        de:b5:01:4a:ab:6c:76:8c:f7:2c:0c:b7:a5:1a:66:04:ac:e0:
-        1c:df:42:25:69:ca:5f:7f:90:28:ec:3b:df:b1:b3:82:e4:96:
-        25:13:93:27:13:bd:c6:2d:42:4c:c5:ae:7f:e1:fe:7f:e1:fb:
-        66:02:97:75:df:3f:4b:7f:f6:31:4e:fa:c1:82:d6:d4:d0:b5:
-        0e:6b:18:fb:1b:3a:c8:3d:76:8c:8d:eb:aa:87:ee:2c:7f:a1:
-        fc:35:2c:8f
+        73:cb:21:fc:66:c4:f9:9c:d2:46:b6:7b:d5:35:5f:8f:99:1e:0f:34:f4:89:a1:2b:
+        1b:83:42:3c:c5:de:70:1d:d4:81:dd:e0:0c:72:9f:67:d9:6e:de:d2:90:c6:ef:45:
+        6a:da:62:18:55:cf:67:c5:ec:42:eb:b7:bb:ae:6a:4c:c0:82:6c:fe:86:0e:10:5e:
+        bd:48:5c:03:56:58:22:cb:81:86:e8:4a:4b:4d:9e:32:0d:f4:e2:f8:0d:98:60:a1:
+        73:d2:20:07:39:d4:6f:4c:67:9b:7f:8f:d4:3d:9a:21:dd:09:38:43:8e:bc:e0:ca:
+        a1:29:5b:e1:31:03:25:97:2f:9f:61:36:75:84:e4:44:82:a5:74:fb:16:b7:a4:c2:
+        0f:8a:52:5d:d6:25:a0:cd:0b:66:94:46:7a:61:f7:79:6f:76:0a:0e:99:67:0a:ee:
+        90:7f:f7:03:60:b5:a3:e0:60:73:3e:b7:90:cb:68:11:c4:a6:3c:5a:5f:f2:32:f0:
+        c0:03:63:da:49:f3:87:88:47:5f:4b:b7:ae:63:0b:94:64:45:53:3f:57:29:9c:a5:
+        85:73:c9:32:a3:ab:1f:5e:ee:06:51:50:75:b6:7b:a3:85:cc:fb:44:d4:fe:83:c6:
+        1f:0a:e0:ef:e2:19:b4:fd:79:65:27:f6:8f:c0:b2:57
 -----BEGIN CERTIFICATE-----
-MIIDozCCAougAwIBAgIURrz/vOUdBwoeqlGpH/JBKTer4BcwDQYJKoZIhvcNAQEL
+MIIDmDCCAoCgAwIBAgIUDz732yFeaIzlqtGgIfU3JAfb8ZcwDQYJKoZIhvcNAQEL
 BQAwYTELMAkGA1UEBhMCU0cxCzAJBgNVBAgMAlNHMQswCQYDVQQHDAJTRzERMA8G
 A1UECgwIUGVyc29uYWwxETAPBgNVBAsMCFBlcnNvbmFsMRIwEAYDVQQDDAlsb2Nh
-bGhvc3QwHhcNMjYxMTA2MDY0NjQ0WhcNMzYxMTAzMDY0NjQ0WjBhMQswCQYDVQQG
+bGhvc3QwHhcNMjYxMjI2MDAxOTIyWhcNMzYxMjIzMDAxOTIyWjBhMQswCQYDVQQG
 EwJTRzELMAkGA1UECAwCU0cxCzAJBgNVBAcMAlNHMREwDwYDVQQKDAhQZXJzb25h
 bDERMA8GA1UECwwIUGVyc29uYWwxEjAQBgNVBAMMCWxvY2FsaG9zdDCCASIwDQYJ
-KoZIhvcNAQEBBQADggEPADCCAQoCggEBAPLUma8AqgS4jczh7u5h2S3ShjbgSOM6
-NIgMyFgPqhAffSOyZVFyZuqCibxr1AkC010JBnoKDVWNarpskpmz4xBIjiy+UE/q
-+uAQ7QHcw6PNCCAWZu/svnss4VRwHUQ2krja86xyEvQeJBWpbpIAP72S3yOEVY9s
-lRBccM0hT4RB4KfQmewxaWr7XuzKbuYyPR9/Wsqt9ba6XdfNGdNss0r/dpgzOyro
-sMMrd0quGXs4C7SX3OJYg5Elh9upjQ3dx4pHOHkzVmts6zpw9/MdH8FsTvddxXtF
-INgDXmCCUYD0m6MzeujZ1FpHiUTVkV12ngCCiJ0tu6Urxmsz9abC4DsCAwEAAaNT
-MFEwHQYDVR0OBBYEFEdAbjmtoMGFXobDed05+02K865OMB8GA1UdIwQYMBaAFEdA
-bjmtoMGFXobDed05+02K865OMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEL
-BQADggEBALYv5U0hvIsuJunkQo6Vrq/E/tOqlLk4JF3itmXKTWJRRN34kGa4fcp2
-iSeeCCUA/How2tckLQ2iVIt8JTfLHas422mZjQs3hRLt4c+9WNBoPl+k9Z/ZDL/b
-gr38dspw8uJTpZlnvgtddW/4OAOIh8+s0F2fpsjRRspaeUdbulOc7hEXOqkFlPp4
-CJQDdAVe9vqcpzCj7XZ/VCvWD11syo0gSd61AUqrbHaM9ywMt6UaZgSs4BzfQiVp
-yl9/kCjsO9+xs4LkliUTkycTvcYtQkzFrn/h/n/h+2YCl3XfP0t/9jFO+sGC1tTQ
-tQ5rGPsbOsg9doyN66qH7ix/ofw1LI8=
+KoZIhvcNAQEBBQADggEPADCCAQoCggEBAMrIjedDIVkcPnXIkyVRUofuRLqibbUy
+GAgtFe07dYK9TebtlCaIvVTyHNEgNfl89Apew5JIIXW/RBuyZYtkEERwgaPxNTrw
+Ar8t09sBz2MpvUHQB+9IotvtjdMh6csJ31z4MJVhY7f3s1D4hlkhd51NbJwyj1Jd
+mJGcz/323te2vgd+p/oDLm79IT+RfJbMeke4nvMerA0SQGmrdNXbGEbGqhsR5z5q
+I8AarUFovwuU72CmpKUnQt2AeAOpV1I8TtxgCoeXGrspTDKD765NY8ZrBWrBd3Fh
+d3CyTetRjynSCaXyQyTi1ckBe4HJ8YaGDUjd7OooO+0UJqmsRoQI/VUCAwEAAaNI
+MEYwHQYDVR0OBBYEFKrvzWgWKmqo0i+8cc8QoAElQ9/HMA8GA1UdEwEB/wQFMAMB
+Af8wFAYDVR0RBA0wC4IJbG9jYWxob3N0MA0GCSqGSIb3DQEBCwUAA4IBAQBzyyH8
+ZsT5nNJGtnvVNV+PmR4PNPSJoSsbg0I8xd5wHdSB3eAMcp9n2W7e0pDG70Vq2mIY
+Vc9nxexC67e7rmpMwIJs/oYOEF69SFwDVlgiy4GG6EpLTZ4yDfTi+A2YYKFz0iAH
+OdRvTGebf4/UPZoh3Qk4Q4684MqhKVvhMQMlly+fYTZ1hOREgqV0+xa3pMIPilJd
+1iWgzQtmlEZ6Yfd5b3YKDplnCu6Qf/cDYLWj4GBzPreQy2gRxKY8Wl/yMvDAA2Pa
+SfOHiEdfS7euYwuUZEVTP1cpnKWFc8kyo6sfXu4GUVB1tnujhcz7RNT+g8YfCuDv
+4hm0/XllJ/aPwLJX
 -----END CERTIFICATE-----

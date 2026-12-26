@@ -17,7 +17,7 @@ tests/server.key:
 .PHONY: ssl
 ssl:
 	openssl req -days 3650 -new -text -nodes -subj '/C=SG/ST=SG/L=SG/O=Personal/OU=Personal/CN=localhost' -keyout tests/server.key -out tests/server.csr
-	openssl req -days 3650 -x509 -text -in tests/server.csr -key tests/server.key -out tests/server.crt
+	openssl req -days 3650 -x509 -text -addext 'subjectAltName=DNS:localhost' -in tests/server.csr -key tests/server.key -out tests/server.crt
 	rm tests/server.csr
 	cp tests/server.crt tests/root.crt
 

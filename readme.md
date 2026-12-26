@@ -684,7 +684,7 @@ When not specified, the system defaults are use for the library and include path
 
 Set the connection's `tls` option to either `.require` or `.{verify_full = null}`. When using a custom root certificate, specify the path: `.{verify_full = "/path/to/root.crt"}`.
 
-`verify_full` also verifies that the certificate was issued for `host`. To connect to an IP address, the certificate must list that address as a subject alternative name.
+`verify_full` also verifies that the certificate was issued for `host` (which defaults to `127.0.0.1`). The certificate must list the host name or IP address as a subject alternative name; depending on the OpenSSL version, a certificate that only has a common name is rejected.
 
 ```zig
 var pool = try pg.Pool.init(allocator, .{
