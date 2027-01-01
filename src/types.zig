@@ -412,7 +412,7 @@ pub const UUID = struct {
             if (hi == 0xff or lo == 0xff) {
                 return error.InvalidUUID;
             }
-            out[j] = hi << 4 | lo;
+            out[j] = (hi << 4) | lo;
         }
         return out;
     }

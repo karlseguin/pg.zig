@@ -13,8 +13,8 @@
             .hash = "metrics-0.0.0-W7G4eGWhAQC-C6tpIW3uxJp-vl6rLyfJvoqJRLzF1SuS",
         },
         .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c#zig-0.17.x",
-            .hash = "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+            .url = "git+https://codeberg.org/ziglang/translate-c#126a4b3c96c4657cbb877ed0425c2d2190c06827",
+            .hash = "translate_c-3.0.0-dev.5-Q_BUWt6oBwCRoMpKmusPDPUAY9lyMykScprByh3xK_wU",
         },
     },
 }

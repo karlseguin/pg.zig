@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgis/postgis
+    image: docker.io/postgis/postgis
     platform: linux/amd64
     environment:
       POSTGRES_USER: "postgres"

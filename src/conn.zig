@@ -63,7 +63,7 @@ pub const Conn = struct {
     _param_oids: []i32,
 
     // cache_name => data necessary to re-execute previously prepared statement.
-    _prepared_statements: std.hash_map.StringHashMapUnmanaged(Stmt.Describe),
+    _prepared_statements: std.hash_map.String(Stmt.Describe),
 
     const State = enum {
         idle,
@@ -106,7 +106,7 @@ pub const Conn = struct {
         database: ?[]const u8 = null,
         timeout: u32 = 10_000,
         application_name: ?[]const u8 = null,
-        startup_parameters: ?std.hash_map.StringHashMap([]const u8) = null,
+        startup_parameters: ?std.hash_map.String([]const u8) = null,
     };
 
     pub const QueryOpts = struct {
@@ -184,7 +184,7 @@ pub const Conn = struct {
             ._io = io,
             ._param_oids = param_oids,
             ._result_state = result_state,
-            ._prepared_statements = .{},
+            ._prepared_statements = .empty,
         };
     }
 
@@ -1967,10 +1967,10 @@ test "Conn: application_name" {
 }
 
 test "Conn: startup_parameters" {
-    var params = std.StringHashMap([]const u8).init(t.allocator);
-    defer params.deinit();
-    try params.put("statement_timeout", "1234ms");
-    try params.put("DateStyle", "SQL, DMY");
+    var params: std.hash_map.String([]const u8) = .empty;
+    defer params.deinit(t.allocator);
+    try params.put(t.allocator, "statement_timeout", "1234ms");
+    try params.put(t.allocator, "DateStyle", "SQL, DMY");
 
     var conn = try Conn.open(t.io, t.allocator, .{});
     defer conn.deinit();

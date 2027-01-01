@@ -74,8 +74,8 @@ pub const Pool = struct {
         if (opts.auth.application_name) |v| opts_copy.auth.application_name = try aa.dupe(u8, v);
         if (opts.connect.host) |v| opts_copy.connect.host = try aa.dupe(u8, v);
         if (opts.auth.startup_parameters) |params| {
-            var owned = std.StringHashMap([]const u8).init(aa);
-            try owned.ensureTotalCapacity(params.count());
+            var owned: std.hash_map.String([]const u8) = .empty;
+            try owned.ensureTotalCapacity(aa, params.count());
             var it = params.iterator();
             while (it.next()) |kv| {
                 owned.putAssumeCapacity(try aa.dupe(u8, kv.key_ptr.*), try aa.dupe(u8, kv.value_ptr.*));
@@ -692,10 +692,10 @@ test "Pool: init owns its connection strings" {
 test "Pool: init owns its startup parameters" {
     // Build the map on the heap and free it right after init; a reconnect has to
     // send the parameters from the pool's own copy.
-    var params = std.StringHashMap([]const u8).init(t.allocator);
+    var params: std.hash_map.String([]const u8) = .empty;
     const key = try t.allocator.dupe(u8, "statement_timeout");
     const value = try t.allocator.dupe(u8, "4321ms");
-    try params.put(key, value);
+    try params.put(t.allocator, key, value);
 
     var pool = try Pool.init(t.io, t.allocator, .{
         .size = 1,
@@ -703,7 +703,7 @@ test "Pool: init owns its startup parameters" {
     });
     defer pool.deinit();
 
-    params.deinit();
+    params.deinit(t.allocator);
     t.allocator.free(key);
     t.allocator.free(value);
 

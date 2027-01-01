@@ -712,6 +712,7 @@ const pg_module = b.dependency("pg", .{
 Launch the Postgres database with the provided Docker Compose configuration:
 
 ```console
+make ssl
 cd tests/
 docker compose up
 ```
