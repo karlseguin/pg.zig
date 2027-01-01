@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) !void {
     const openssl_module = if (openssl) blk: {
         const Translator = @import("translate_c").Translator;
         const translate_c = b.dependency("translate_c", .{});
-        const t: Translator = .init(translate_c, .{
+        const t: Translator = .init(b, translate_c, .{
             .c_source_file = b.path("src/openssl.h"),
             .target = target,
             .optimize = optimize,
@@ -66,7 +66,7 @@ pub fn build(b: *std.Build) !void {
         // test step — always built with openssl enabled
         const Translator = @import("translate_c").Translator;
         const translate_c = b.dependency("translate_c", .{});
-        const t: Translator = .init(translate_c, .{
+        const t: Translator = .init(b, translate_c, .{
             .c_source_file = b.path("src/openssl.h"),
             .target = target,
             .optimize = optimize,
